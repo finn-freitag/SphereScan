@@ -2,6 +2,9 @@
 #include <opencv2/imgproc.hpp>
 #include <opencv2/imgcodecs.hpp>
 
+#include <fstream>
+#include <sstream>
+
 #include "image.hpp"
 #include "model.hpp"
 #include "parallel.hpp"
@@ -110,6 +113,64 @@ bool saveView(const std::string& path, const cv::Mat& bgra, int quality, std::st
     return writeImage(path, bgr, quality, nullptr, err);
 }
 
+struct Face { const char* name; cv::Vec3d f, r, u; };   // seen from the centre: direction, right, up
+
+bool saveText(const std::string& path, const std::string& text) {
+    std::ofstream f(path, std::ios::binary);
+    f << text;
+    return bool(f.flush());
+}
+
+// The cube as a 3D model (y up, front = -z as in OpenGL, three.js and the usual OBJ importers),
+// edge length 2, centre at the origin, faces visible from the inside.
+bool saveCubeModel(const Face* faces, const std::string& ext, const std::string& dir) {
+    std::ostringstream obj, mtl;
+    obj << "# Cube seen from its centre: put the camera at 0 0 0\nmtllib cube.mtl\no cube\n";
+    auto gl = [](const cv::Vec3d& v) { return cv::Vec3d(v[0], v[2], -v[1]); };
+    for (int k = 0; k < 6; ++k) {
+        const Face& f = faces[k];
+        for (int c = 0; c < 4; ++c) {   // bottom left, bottom right, top right, top left: counterclockwise from inside
+            cv::Vec3d v = gl(f.f + f.r * (c == 1 || c == 2 ? 1 : -1) + f.u * (c >= 2 ? 1 : -1));
+            obj << "v " << v[0] << " " << v[1] << " " << v[2] << "\n";
+        }
+    }
+    obj << "vt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\n";
+    for (int k = 0; k < 6; ++k) {
+        cv::Vec3d n = gl(-faces[k].f);
+        obj << "vn " << n[0] << " " << n[1] << " " << n[2] << "\n";
+    }
+    for (int k = 0; k < 6; ++k) {
+        obj << "usemtl " << faces[k].name << "\nf";
+        for (int c = 1; c <= 4; ++c) obj << " " << 4 * k + c << "/" << c << "/" << k + 1;
+        obj << "\n";
+        mtl << "newmtl " << faces[k].name << "\nKa 0 0 0\nKd 1 1 1\nKe 1 1 1\nillum 0\nmap_Kd " << faces[k].name << ext
+            << "\nmap_Ke " << faces[k].name << ext << "\n\n";
+    }
+    std::ostringstream t;
+    t << "Six images of a 360 degree sphere\n"
+         "=================================\n\n"
+         "Placed as the walls of a cube they show the complete sphere to a camera in the\n"
+         "centre of the cube. Every image covers exactly 90 x 90 degrees.\n\n"
+         "Ready-made model: import cube.obj (Blender, Unity, Unreal, Godot, three.js, ...)\n"
+         "and put the camera at the origin (0, 0, 0). Scale it as you like.\n\n"
+         "Placing the images yourself (y up, -z forward, cube with edge length S centred at\n"
+         "the origin, camera in the origin, each image S x S and facing the centre):\n\n"
+         "  image    centre         the image's right side   the image's top edge\n"
+         "                          points towards           points towards\n"
+         "  front    (0, 0, -S/2)   +x (right)               +y (up)\n"
+         "  right    (S/2, 0, 0)    +z (back)                +y (up)\n"
+         "  back     (0, 0, S/2)    -x (left)                +y (up)\n"
+         "  left     (-S/2, 0, 0)   -z (front)               +y (up)\n"
+         "  top      (0, S/2, 0)    +x (right)               +z (back)\n"
+         "  bottom   (0, -S/2, 0)   +x (right)               -z (front)\n\n"
+         "The top edge of \"front\" touches the bottom edge of \"top\", the bottom edge of\n"
+         "\"front\" touches the top edge of \"bottom\".\n\n"
+         "Tips: use an unlit (emissive) material, clamp the textures at the edges (no\n"
+         "repeat), and leave them in sRGB. As a skybox (OpenGL cube map) the images are\n"
+         "+x right, -x left, +y top, -y bottom, +z back, -z front.\n";
+    return saveText(dir + "/cube.obj", obj.str()) && saveText(dir + "/cube.mtl", mtl.str()) && saveText(dir + "/README.txt", t.str());
+}
+
 }  // namespace
 
 CubeResult makeCube(const std::string& panoPath, const PanoGeometry& geo, const std::string& outDir, const CubeOptions& o, const ProgressFn& progress) {
@@ -128,7 +189,6 @@ CubeResult makeCube(const std::string& panoPath, const PanoGeometry& geo, const 
         int N = o.size > 0 ? o.size : (int)std::ceil(p.g.fullWidth / kPi / 16) * 16;
         N = std::min(std::max(N, 64), 16384);
         res.size = N;
-        struct Face { const char* name; cv::Vec3d f, r, u; };
         const cv::Vec3d X(1, 0, 0), Y(0, 1, 0), Z(0, 0, 1);
         const Face faces[6] = {{"front", Y, X, Z}, {"right", X, -Y, Z}, {"back", -Y, -X, Z},
                                {"left", -X, Y, Z}, {"top", Z, X, -Y}, {"bottom", -Z, X, Y}};
@@ -152,6 +212,13 @@ CubeResult makeCube(const std::string& panoPath, const PanoGeometry& geo, const 
             std::string file = std::string(f.name) + (o.format == "png" ? ".png" : ".jpg");
             if (!saveView(outDir + "/" + file, face.m, o.quality, res.error)) return res;
             res.files.push_back(file);
+        }
+        if (o.model) {
+            if (!saveCubeModel(faces, o.format == "png" ? ".png" : ".jpg", outDir)) {
+                res.error = "Cannot save the cube model (storage full?).";
+                return res;
+            }
+            for (const char* f : {"cube.obj", "cube.mtl", "README.txt"}) res.files.push_back(f);
         }
         res.ok = true;
     } catch (const std::exception& e) {

@@ -12,7 +12,7 @@ std::string analyzeJson(const std::string& manifest, const std::string& alignmen
 // {"out","preview","tiles","width","maxMegapixels","quality","crop":"auto|full|covered|clean","fill":"auto|none|all",
 //  "yaw","pitch","roll","adaptiveExposure","heading","cacheMB","threads"}
 std::string renderJson(const std::string& alignment, const std::string& options, const ProgressFn& p);
-// {"in","outDir","size","format","quality","yaw","geometry":{"fullWidth","fullHeight","left","top"}}
+// {"in","outDir","size","format","quality","yaw","model","geometry":{"fullWidth","fullHeight","left","top"}}
 std::string cubeJson(const std::string& options, const ProgressFn& p);
 // {"in","out","width","height","yaw","pitch","roll","fov","planet","quality","geometry"}
 std::string viewJson(const std::string& options);

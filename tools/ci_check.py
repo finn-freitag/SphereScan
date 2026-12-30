@@ -43,24 +43,42 @@ def cli(*a):
 
 
 def cube_error(d, r):
-    """The six cube images, looked at from the centre of the cube, against the panorama."""
+    """The exported model cube.obj, looked at from the origin, against the panorama."""
     cd = os.path.join(d, "cube")
     os.makedirs(cd, exist_ok=True)
     c = cli("cube", json.dumps({"in": d + "/result.png", "outDir": cd, "format": "png"}))
-    if not c["ok"]:
+    if not c["ok"] or any(not os.path.exists(f"{cd}/{f}") for f in c["files"]) or len(c["files"]) != 9:
         return 255.0
-    f = {n: cv2.imread(f"{cd}/{n}.png").astype(np.float32) for n in ("front", "back", "left", "right", "top", "bottom")}
-    n = c["size"]
-    v = np.random.default_rng(1).normal(size=(30000, 3))   # remap handles at most 32767 rows
-    v /= np.abs(v).max(axis=1, keepdims=True)
-    x, y, z = v.T
-    col = np.zeros((len(v), 3), np.float32)
-    # x right, y forward, z up: which wall is hit, and where (right, down) on it
-    for name, hit, u, w in (("front", y >= 1, x, -z), ("back", y <= -1, -x, -z), ("right", x >= 1, -y, -z),
-                            ("left", x <= -1, y, -z), ("top", z >= 1, x, y), ("bottom", z <= -1, x, -y)):
-        px = cv2.remap(f[name], ((u[hit] + 1) * n / 2 - .5).astype(np.float32), ((w[hit] + 1) * n / 2 - .5).astype(np.float32),
-                       cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-        col[hit] = px[:, 0]
+    tex = {}
+    for block in open(cd + "/cube.mtl").read().split("newmtl ")[1:]:
+        tex[block.split()[0]] = block.split("map_Kd ")[1].split()[0]
+    vs, ts, faces, mat = [], [], [], None
+    for line in open(cd + "/cube.obj"):
+        w = line.split()
+        if w and w[0] == "v": vs.append([float(q) for q in w[1:]])
+        if w and w[0] == "vt": ts.append([float(q) for q in w[1:]])
+        if w and w[0] == "usemtl": mat = w[1]
+        if w and w[0] == "f": faces.append((mat, [tuple(int(q) - 1 for q in t.split("/")) for t in w[1:]]))
+    dirs = np.random.default_rng(1).normal(size=(30000, 3))   # remap handles at most 32767 rows
+    dirs /= np.linalg.norm(dirs, axis=1, keepdims=True)
+    col, hits = np.zeros((len(dirs), 3), np.float32), np.zeros(len(dirs), int)
+    for mat, q in faces:
+        a, b, e = (np.array(vs[q[k][0]]) for k in (0, 1, 3))           # corner and the two edges of the square
+        ta, tb, te = (np.array(ts[q[k][1]]) for k in (0, 1, 3))
+        assert np.dot(np.cross(b - a, e - a), a) < 0, "face must be visible from inside"
+        # a + s (b - a) + t (e - a) = k * dir
+        s = np.linalg.solve(np.array([b - a, e - a, a]).T, dirs.T)      # dir = s0 (b-a) + s1 (e-a) + s2 a
+        u, v = s[0] / s[2], s[1] / s[2]
+        hit = (s[2] > 0) & (u >= 0) & (u <= 1) & (v >= 0) & (v <= 1)
+        hits += hit
+        uv = ta + u[hit, None] * (tb - ta) + v[hit, None] * (te - ta)
+        img = cv2.imread(f"{cd}/{tex[mat]}").astype(np.float32)
+        n = img.shape[0]
+        col[hit] = cv2.remap(img, (uv[:, 0] * n - .5).astype(np.float32), ((1 - uv[:, 1]) * n - .5).astype(np.float32),
+                             cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)[:, 0]
+    if (hits != 1).any():
+        return 255.0
+    x, y, z = dirs[:, 0], -dirs[:, 2], dirs[:, 1]                      # y up, -z forward -> z up, y forward
     p = cv2.copyMakeBorder(cv2.imread(d + "/result.png"), 0, 0, 2, 2, cv2.BORDER_WRAP).astype(np.float32)
     lon, lat = np.arctan2(x, y), np.arctan2(z, np.hypot(x, y))
     ref = cv2.remap(p, ((lon + math.pi) / (2 * math.pi) * r["fullWidth"] + 1.5).astype(np.float32),

@@ -165,6 +165,7 @@ std::string cubeJson(const std::string& options, const ProgressFn& p) {
         rd(n, "size", o.size);
         rd(n, "quality", o.quality);
         rd(n, "yaw", o.yaw);
+        rd(n, "model", o.model);
         o.format = str(n, "format", "jpg") == "png" ? "png" : "jpg";
         std::string in = str(n, "in");
         CubeResult r = makeCube(in, geometry(n, in), str(n, "outDir", "."), o, p);

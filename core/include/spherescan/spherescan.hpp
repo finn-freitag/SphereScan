@@ -108,12 +108,13 @@ struct CubeOptions {
     std::string format = "jpg";  // jpg | png (png: uncovered area transparent)
     int quality = 95;
     double yaw = 0;              // degrees, turns the front face
+    bool model = true;           // also cube.obj + cube.mtl and a README with the placement
 };
 struct CubeResult {
     bool ok = false;
     std::string error;
     int size = 0;
-    std::vector<std::string> files;
+    std::vector<std::string> files;   // the six images, then the other files
 };
 // Writes front, back, left, right, top, bottom into outDir. Seen from the centre
 // of the cube the six images show the complete sphere: the top edge of "front"
