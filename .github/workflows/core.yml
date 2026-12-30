@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Dependencies
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libopencv-dev python3-opencv python3-numpy cmake g++
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libopencv-dev python3-opencv python3-numpy cmake make g++
       - name: Build
         run: cmake -S core -B core/build -DCMAKE_BUILD_TYPE=Release && cmake --build core/build -j4
       - name: Stitch a synthetic capture and compare it with the original

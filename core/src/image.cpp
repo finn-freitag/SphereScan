@@ -193,7 +193,9 @@ bool writeImage(const std::string& path, const cv::Mat& img, int quality, const 
     else {
         par = {cv::IMWRITE_JPEG_QUALITY, quality};
         // full colour resolution: red edges and foliage stay crisp
+#if CV_VERSION_MAJOR > 4 || CV_VERSION_MINOR >= 7      // older versions always halve the colour resolution
         if (quality >= 90) par.insert(par.end(), {cv::IMWRITE_JPEG_SAMPLING_FACTOR, cv::IMWRITE_JPEG_SAMPLING_FACTOR_444});
+#endif
     }
     bool ok = false;
     try {

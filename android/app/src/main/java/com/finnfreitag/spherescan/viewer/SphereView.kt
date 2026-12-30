@@ -101,8 +101,16 @@ class SphereView(context: Context, private val pack: TilePack) : GLSurfaceView(c
         camera.fov = if (camera.planet) camera.fov.coerceIn(120.0, 325.0) else camera.fov.coerceIn(minFov, 125.0)
         camera.pitch = camera.pitch.coerceIn(-90.0, 90.0)
         if (!whole && !camera.planet) {
-            camera.yaw = camera.yaw.coerceIn(azRange.first - azRange.second, azRange.first + azRange.second)
-            camera.pitch = camera.pitch.coerceIn(elMin, elMax)
+            // a part of a sphere: at most a small piece of the view lies outside the picture
+            val t = tan(Math.toRadians(camera.fov / 2)) / maxOf(width, height, 1)
+            val h = 0.8 * Math.toDegrees(Math.atan(t * width))
+            val v = 0.8 * Math.toDegrees(Math.atan(t * height))
+            val az = (azRange.second - h).coerceAtLeast(0.0)
+            camera.yaw = camera.yaw.coerceIn(azRange.first - az, azRange.first + az)
+            // a picture that reaches a pole has no edge there
+            val lo = if (elMin <= -89.9) -90.0 else elMin + v
+            val hi = if (elMax >= 89.9) 90.0 else elMax - v
+            camera.pitch = if (lo > hi) (elMin + elMax) / 2 else camera.pitch.coerceIn(lo, hi)
         }
     }
 
@@ -165,6 +173,12 @@ class SphereView(context: Context, private val pack: TilePack) : GLSurfaceView(c
         pinch.onTouchEvent(e)
         if (!pinch.isInProgress) gestures.onTouchEvent(e)
         return true
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        clamp()
+        requestRender()
     }
 
     private fun tick() {

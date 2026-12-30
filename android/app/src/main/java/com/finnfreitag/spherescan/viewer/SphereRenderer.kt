@@ -95,7 +95,7 @@ class SphereRenderer(private val pack: TilePack, private val camera: ViewCamera,
         GLES30.glBufferData(GLES30.GL_ELEMENT_ARRAY_BUFFER, n * n * 12, i, GLES30.GL_STATIC_DRAW)
         GLES30.glDisable(GLES30.GL_DEPTH_TEST)
         GLES30.glDisable(GLES30.GL_CULL_FACE)
-        GLES30.glClearColor(0.06f, 0.07f, 0.09f, 1f)
+        GLES30.glClearColor(0f, 0f, 0f, 1f)      // like areas without photos
     }
 
     override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) {
