@@ -1,0 +1,44 @@
+name: Core tests
+
+on:
+  push:
+    branches: [main]
+    paths: ['core/**', 'server/**', 'tools/**', '.github/workflows/core.yml']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  stitching:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [sphere, lens, parallax, aborted]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Dependencies
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libopencv-dev python3-opencv python3-numpy cmake g++
+      - name: Build
+        run: cmake -S core -B core/build -DCMAKE_BUILD_TYPE=Release && cmake --build core/build -j4
+      - name: Stitch a synthetic capture and compare it with the original
+        run: python3 tools/ci_check.py ${{ matrix.case }}
+
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Dependencies
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends python3-opencv python3-numpy
+      - name: Build the image
+        run: docker build -f server/Dockerfile -t spherescan-server .
+      - name: Upload, stitch and download through the API
+        run: |
+          docker run -d --name server -p 18080:8080 -e SPHERESCAN_TOKEN=test-token spherescan-server
+          python3 tools/synth.py --out /tmp/capture --width 600 --seed 5 > /dev/null
+          for i in $(seq 30); do curl -sf http://localhost:18080/healthz && break; sleep 1; done
+          python3 tools/server_test.py http://localhost:18080 /tmp/capture --token test-token
+      - name: Server log
+        if: failure()
+        run: docker logs server
