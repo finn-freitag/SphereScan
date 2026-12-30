@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.RandomAccessFile
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -105,6 +106,11 @@ data class Sphere(
     }
 }
 
+/** Waits until the content is really stored, so that it survives an empty battery. */
+fun File.sync() {
+    runCatching { RandomAccessFile(this, "rw").use { it.fd.sync() } }
+}
+
 /** Spheres live in filesDir/spheres/<id>/ (sphere.json, photos/, results). */
 class SphereStore(context: Context) {
     private val root = File(context.filesDir, "spheres").apply { mkdirs() }
@@ -114,9 +120,9 @@ class SphereStore(context: Context) {
     fun dir(id: String) = File(root, id)
     fun photoDir(id: String) = File(dir(id), "photos").apply { mkdirs() }
     fun photoFile(s: Sphere, p: Photo) = File(photoDir(s.id), p.file)
-    fun resultFile(s: Sphere): File? = s.resultFile?.let { File(dir(s.id), it) }?.takeIf { it.exists() }
+    fun resultFile(s: Sphere): File? = s.resultFile?.let { File(dir(s.id), it) }?.takeIf { it.length() > 0 }
     fun tilesFile(s: Sphere) = File(dir(s.id), TILES)
-    fun previewFile(s: Sphere): File? = listOf("result_preview.jpg", "analyze_preview.jpg").map { File(dir(s.id), it) }.firstOrNull { it.exists() }
+    fun previewFile(s: Sphere): File? = listOf("result_preview.jpg", "analyze_preview.jpg").map { File(dir(s.id), it) }.firstOrNull { it.length() > 0 }
 
     private fun loadAll(): List<Sphere> = (root.listFiles() ?: emptyArray())
         .mapNotNull { d -> runCatching { Sphere.fromJson(JSONObject(File(d, "sphere.json").readText())) }.getOrNull() }
@@ -129,6 +135,7 @@ class SphereStore(context: Context) {
         val d = dir(s.id).apply { mkdirs() }
         val tmp = File(d, "sphere.json.tmp")
         tmp.writeText(s.toJson().toString())
+        tmp.sync()
         tmp.renameTo(File(d, "sphere.json"))
         _spheres.value = (_spheres.value.filter { it.id != s.id } + s).sortedByDescending { it.created }
     }

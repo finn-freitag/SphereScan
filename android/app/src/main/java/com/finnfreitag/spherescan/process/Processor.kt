@@ -8,6 +8,7 @@ import com.finnfreitag.spherescan.data.ProcessingTarget
 import com.finnfreitag.spherescan.data.Sphere
 import com.finnfreitag.spherescan.data.SphereState
 import com.finnfreitag.spherescan.data.SphereStore
+import com.finnfreitag.spherescan.data.sync
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
@@ -142,6 +143,7 @@ class Processor(private val context: Context, private val store: SphereStore) {
     }
 
     private fun replaceResult(dir: File, out: String) {
+        for (f in listOf("new.${File(out).extension}", "new_preview.jpg", "new.spht", "align.json")) File(dir, f).let { if (it.exists()) it.sync() }
         for (f in listOf("result.jpg", "result.png", "result_preview.jpg", SphereStore.TILES)) File(dir, f).delete()
         if (!File(dir, "new.${File(out).extension}").renameTo(File(dir, out))) throw IOException("Cannot save the result.")
         File(dir, "new_preview.jpg").renameTo(File(dir, "result_preview.jpg"))

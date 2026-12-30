@@ -36,6 +36,7 @@ import com.finnfreitag.spherescan.data.CaptureMode
 import com.finnfreitag.spherescan.data.Photo
 import com.finnfreitag.spherescan.data.Sphere
 import com.finnfreitag.spherescan.data.SphereStore
+import com.finnfreitag.spherescan.data.sync
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
@@ -374,6 +375,7 @@ class CaptureController(
             exif.setAttribute(ExifInterface.TAG_ORIENTATION, orientation.toString())
             exif.saveAttributes()
         }
+        file.sync()
         val small = thumb(file)
         main.execute {
             if (!released || store.get(sphere.id) != null) {

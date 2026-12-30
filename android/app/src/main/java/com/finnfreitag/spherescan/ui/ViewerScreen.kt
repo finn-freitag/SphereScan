@@ -117,7 +117,7 @@ fun ViewerScreen(sphereId: String, onBack: () -> Unit) {
             }
             if (straighten) {
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(alpha = 0.6f)).navigationBarsPadding().padding(16.dp)) {
-                    for ((name, value, set) in listOf(Triple("Forward / back", pitch) { v: Float -> pitch = v }, Triple("Sideways", roll) { v: Float -> roll = v })) {
+                    for ((name, value, set) in listOf(Triple("Forward", pitch) { v: Float -> pitch = v }, Triple("Sideways", roll) { v: Float -> roll = v })) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("$name  ${"%.1f".format(value)}°", Modifier.width(150.dp), color = Color.White)
                             Slider(value, { set(it); preview() }, Modifier.weight(1f), valueRange = -15f..15f)

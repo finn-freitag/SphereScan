@@ -141,7 +141,7 @@ fun SphereScreen(sphereId: String, autoProcess: Boolean, onBack: () -> Unit, onC
         Column(Modifier.fillMaxSize().padding(pad)) {
             // the sphere itself, not scrolled with the options
             val tiles = app.spheres.tilesFile(sphere)
-            if (ready && tiles.exists()) {
+            if (ready && tiles.length() > 0) {
                 Box(Modifier.fillMaxWidth().height(300.dp).background(Color.Black)) {
                     Sphere360(tiles, sphere.result, Modifier.fillMaxSize()) { it.autoRotate = true; it.onTap = onView }
                     IconButton(onClick = onView, Modifier.align(Alignment.BottomEnd).padding(8.dp).background(Color.Black.copy(alpha = 0.5f), CircleShape)) {
