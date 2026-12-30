@@ -6,6 +6,7 @@ Usage: ci_check.py [--work DIR] [case ...]
 import json
 import math
 import os
+import shutil
 import subprocess
 import sys
 
@@ -88,7 +89,7 @@ def cube_error(d, r):
 
 def json_check(work):
     """JSON as other libraries write it: escaped slashes, unicode escapes, capital exponents."""
-    d = os.path.join(work, "json \u00e4\u20ac")
+    d = os.path.join(work, f"json \u00e4\u20ac {os.getpid()}")   # several checks may run side by side
     os.makedirs(d, exist_ok=True)
     img = np.zeros((64, 128, 3), np.uint8)
     img[:] = (10, 200, 30)
@@ -96,12 +97,13 @@ def json_check(work):
     o = json.dumps({"in": d + "/p.png", "out": d + "/v.png", "width": 64, "height": 64, "yaw": 0.0}).replace("/", "\\/").replace("0.0", "-1E-5")
     ok = "\\u00e4" in o and cli("view", o)["ok"] and abs(int(cv2.imdecode(np.fromfile(d + "/v.png", np.uint8), 1)[30, 30, 1]) - 200) < 2
     bad = cli("view", json.dumps({"in": d, "out": d + "/v.png"}))
+    shutil.rmtree(d)
     return ok and not bad["ok"] and "read" in bad["error"]
 
 
 failed = not json_check(work)
 print("FAIL json" if failed else "PASS json", flush=True)
-for name in args or CASES:
+for name in [a for a in args if a != "json"] if args else CASES:
     opts, cond, lim = CASES[name]
     d = os.path.join(work, name)
     src = d + "-all" if cond else d

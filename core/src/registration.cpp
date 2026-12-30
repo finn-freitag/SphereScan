@@ -19,6 +19,11 @@ void features(const cv::Mat& gray, int maxFeatures, std::vector<cv::Point2f>& pt
     auto sift = cv::SIFT::create(0, 3, 0.008, 12, 1.6);
     std::vector<cv::KeyPoint> kp;
     sift->detect(gray, kp);
+    // plain floors, walls and ceilings: faint structure is better than none
+    if ((int)kp.size() < maxFeatures * 0.6) {
+        sift = cv::SIFT::create(0, 3, 0.0025, 12, 1.6);
+        sift->detect(gray, kp);
+    }
     const int GX = 10, GY = std::max(1, (int)std::lround(10.0 * gray.rows / gray.cols));
     std::vector<std::vector<int>> cell(GX * GY);
     for (int i = 0; i < (int)kp.size(); ++i) {
@@ -266,12 +271,23 @@ std::vector<Pair> matchPhotos(const Alignment& A, const std::vector<WorkImage>& 
         p.i = i;
         p.j = j;
         RotFit f = fitRotation(va, vb, thr, 600, 17u * i + 31u * j + 5);
-        // enough agreement compared to the number of random matches (Brown & Lowe)
-        if (f.inliers >= 10 && f.inliers > 8 + 0.25 * m.size() * (cand[c].guided ? 0.6 : 1.0)) {
+        // Enough agreement compared to the number of random matches (Brown & Lowe). In the second
+        // pass the search area is small and known, so the number expected by chance is known too:
+        // photos of plain walls and ceilings are accepted with fewer matches.
+        const double chance = m.size() * (thr * thr) / (radius * radius);
+        const bool enough = refine && cand[c].guided ? f.inliers >= 7 && f.inliers > 5 + 4 * chance
+                                                     : f.inliers >= 10 && f.inliers > 8 + 0.25 * m.size() * (cand[c].guided ? 0.6 : 1.0);
+        if (debugEnabled() && m.size() >= 12)
+            std::fprintf(stderr, "  %d-%d: %zu matches, %d agree, %.1f deg from expected\n", i, j, m.size(), f.inliers,
+                         cv::norm(logSO3(f.R.t() * rot(i).t() * rot(j))) / kDeg);
+        if (enough) {
             bool ok = true;
             if (cand[c].guided) {
                 double dev = cv::norm(logSO3(f.R.t() * rot(i).t() * rot(j)));
-                ok = dev < (refine ? 2.5 : 16.0) * kDeg;
+                // Near floors and ceilings shift by several degrees when the phone was not turned
+                // exactly around the lens: believe it if nearly all matches say the same.
+                const bool clear = f.inliers >= 30 && f.inliers > 0.6 * m.size();
+                ok = dev < (refine ? (clear ? 7.0 : 2.5) : 16.0) * kDeg;
             }
             if (ok) {
                 p.Rij = f.R;
