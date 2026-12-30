@@ -1,16 +1,17 @@
 #!/bin/bash
-# Deploys core + server to the production TossBox container "spherescan" (native, systemd, Caddy).
+# Deploys core + server to the production TossBox container (native, systemd, Caddy).
 # Works for the first setup and for updates. The access token stays on the container.
-# usage: deploy-tossbox.sh HOSTNAME     public host name of the container (for Caddy)
+# usage: deploy-tossbox.sh HOSTNAME     public host name of the container; its first part is the device name
 set -e
 HOST=${1:?usage: deploy-tossbox.sh HOSTNAME}
+BOX=${HOST%%.*}
 T="python3 $HOME/.claude/skills/tossbox/scripts/tb.py"
 cd "$(dirname "$0")/.."
-$T ssh spherescan 'mkdir -p ~/src'
-$T push spherescan ./core/ /home/tossbox/src/core/
-$T push spherescan ./server/ /home/tossbox/src/server/
+$T ssh "$BOX" 'mkdir -p ~/src'
+$T push "$BOX" ./core/ /home/tossbox/src/core/
+$T push "$BOX" ./server/ /home/tossbox/src/server/
 # build outside the pushed tree (a pushed local core/build would carry a foreign CMake cache)
-$T ssh spherescan 'set -eo pipefail; export DEBIAN_FRONTEND=noninteractive
+$T ssh "$BOX" 'set -eo pipefail; export DEBIAN_FRONTEND=noninteractive
   command -v caddy >/dev/null && command -v cmake >/dev/null || { sudo apt-get update -qq
     sudo apt-get install -y -qq --no-install-recommends g++ cmake make libopencv-dev python3 python3-venv caddy curl unattended-upgrades >/dev/null; }
   cd ~/src && rm -rf core/build && cmake -S core -B ~/build-core -DCMAKE_BUILD_TYPE=Release >/dev/null && cmake --build ~/build-core -j2 | tail -1
