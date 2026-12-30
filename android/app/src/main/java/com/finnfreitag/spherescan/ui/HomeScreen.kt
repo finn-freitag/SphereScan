@@ -86,7 +86,7 @@ fun HomeScreen(onNew: () -> Unit, onOpen: (String) -> Unit, onSettings: () -> Un
             importing = false
         }
     }
-    val pickPhotos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(200)) { u ->
+    val pickPhotos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { u ->
         if (u.isNotEmpty()) import { app.exporter.importPhotos(u, app.settings.state.value) }
     }
     val pickPanorama = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u ->

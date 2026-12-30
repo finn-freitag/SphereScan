@@ -70,7 +70,7 @@ android {
 
     packaging {
         jniLibs {
-            useLegacyPackaging = false
+            useLegacyPackaging = true      // compressed: the download is less than half the size
             pickFirsts += "lib/*/libc++_shared.so"
         }
     }

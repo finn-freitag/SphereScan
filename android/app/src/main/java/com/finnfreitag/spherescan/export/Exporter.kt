@@ -3,6 +3,8 @@ package com.finnfreitag.spherescan.export
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
@@ -16,7 +18,7 @@ import com.finnfreitag.spherescan.data.Photo
 import com.finnfreitag.spherescan.data.Sphere
 import com.finnfreitag.spherescan.data.SphereState
 import com.finnfreitag.spherescan.data.SphereStore
-import org.json.JSONObject
+import com.finnfreitag.spherescan.data.sync
 import java.io.File
 import java.io.IOException
 import java.text.SimpleDateFormat
@@ -25,6 +27,7 @@ import java.util.Locale
 import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import org.json.JSONObject
 
 /** Saving to the gallery / Downloads, sharing, cube export and imports. Everything here blocks: call it from a worker thread. */
 class Exporter(private val context: Context, private val store: SphereStore) {
@@ -168,6 +171,12 @@ class Exporter(private val context: Context, private val store: SphereStore) {
         (context.contentResolver.openInputStream(u) ?: throw IOException("Cannot open the image.")).use { i -> to.outputStream().use { i.copyTo(it, 1 shl 20) } }
     }
 
+    /** HEIC and other formats that only Android can read become JPG. */
+    private fun convert(f: File): Boolean = runCatching {
+        val b = ImageDecoder.decodeBitmap(ImageDecoder.createSource(f)) { d, _, _ -> d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE }
+        f.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 96, it) }.also { b.recycle() }
+    }.getOrDefault(false)
+
     /** Photos from the gallery that are to be stitched. */
     fun importPhotos(uris: List<Uri>, settings: AppSettings): Sphere {
         val s = store.create(CaptureMode.FREE, 1.0, settings)
@@ -175,10 +184,11 @@ class Exporter(private val context: Context, private val store: SphereStore) {
             val photos = uris.mapIndexed { k, u ->
                 val raw = File(store.photoDir(s.id), "%03d.jpg".format(k))
                 copy(u, raw)
-                val info = JSONObject(NativeLib.info(raw.path))
-                if (!info.optBoolean("ok")) throw IOException("${displayName(u) ?: "An image"} has a format that is not supported (use JPG or PNG).")
-                val e = runCatching { ExifInterface(raw) }.getOrNull()
-                Photo(raw.name, e?.getAttributeInt(ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM, 0)?.toDouble() ?: 0.0)
+                val focal = runCatching { ExifInterface(raw).getAttributeInt(ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM, 0) }.getOrDefault(0)
+                if (!JSONObject(NativeLib.info(raw.path)).optBoolean("ok") && !convert(raw))
+                    throw IOException("${displayName(u) ?: "An image"} cannot be read.")
+                raw.sync()
+                Photo(raw.name, focal.toDouble())
             }
             return store.update(s.id) { it.copy(photos = photos) }!!
         } catch (e: Exception) {
@@ -196,6 +206,7 @@ class Exporter(private val context: Context, private val store: SphereStore) {
             copy(u, raw)
             val png = raw.inputStream().use { it.read() == 0x89 }
             val file = File(dir, if (png) "result.png" else "result.jpg")
+            raw.sync()
             raw.renameTo(file)
             val info = JSONObject(NativeLib.info(file.path))
             if (!info.optBoolean("ok")) throw IOException("This image format is not supported (use JPG or PNG).")
@@ -210,7 +221,7 @@ class Exporter(private val context: Context, private val store: SphereStore) {
                 .put("preview", File(dir, "result_preview.jpg").path)
                 .put("geometry", s.copy(result = JSONObject().put("render", render)).geometry()).toString()))
             return store.update(s.id) {
-                it.copy(name = displayName(u)?.substringBeforeLast('.')?.ifBlank { null } ?: it.name, imported = true, state = SphereState.DONE,
+                it.copy(name = displayName(u)?.substringBeforeLast('.')?.takeIf { n -> n.any(Char::isLetter) } ?: it.name, imported = true, state = SphereState.DONE,
                     result = JSONObject().put("render", render), resultFile = file.name)
             }!!
         } catch (e: Exception) {

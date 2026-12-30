@@ -176,7 +176,8 @@ fun SphereScreen(sphereId: String, autoProcess: Boolean, onBack: () -> Unit, onC
                         Text(if (sphere.state == SphereState.FAILED) "Try again" else "Create the sphere")
                     }
                     Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = onCapture, Modifier.fillMaxWidth()) {
+                    // photos from the gallery have no known direction to continue from
+                    if (sphere.photos.isEmpty() || sphere.photos.any { it.q != null }) OutlinedButton(onClick = onCapture, Modifier.fillMaxWidth()) {
                         Icon(Icons.Filled.CameraAlt, null); Spacer(Modifier.width(8.dp)); Text("Take more photos")
                     }
                 }
