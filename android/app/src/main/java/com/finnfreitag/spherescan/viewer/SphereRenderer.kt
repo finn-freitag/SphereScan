@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.opengl.GLES30
 import android.opengl.GLSurfaceView
 import android.opengl.GLUtils
+import android.util.Log
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentHashMap
@@ -66,7 +67,11 @@ class SphereRenderer(private val pack: TilePack, private val camera: ViewCamera,
         GLES30.glLinkProgram(program)
         val ok = IntArray(1)
         GLES30.glGetProgramiv(program, GLES30.GL_LINK_STATUS, ok, 0)
-        if (ok[0] == 0) throw IllegalStateException("shader: " + GLES30.glGetProgramInfoLog(program))
+        if (ok[0] == 0) {
+            Log.e("SphereScan", "shader: " + GLES30.glGetProgramInfoLog(program))
+            program = 0
+            return
+        }
         for (u in listOf("rect", "tile", "view", "scale", "planet", "tex")) uniforms[u] = GLES30.glGetUniformLocation(program, u)
 
         val n = GRID
@@ -101,6 +106,7 @@ class SphereRenderer(private val pack: TilePack, private val camera: ViewCamera,
 
     override fun onDrawFrame(gl: GL10?) {
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+        if (program == 0) return
         val v = camera.snapshot(width, height)
         // finished tiles become textures, a few per frame to keep it smooth
         for (k in 0 until 6) {
@@ -181,6 +187,7 @@ class SphereRenderer(private val pack: TilePack, private val camera: ViewCamera,
 
         const val VERTEX = """#version 300 es
 precision highp float;
+precision highp int;
 in vec2 a;
 uniform vec4 rect;      // azimuth from, to, elevation of the upper and the lower edge
 uniform mat3 view;      // direction in the panorama -> eye (x right, y up, z forward)
@@ -203,6 +210,7 @@ void main() {
 
         const val FRAGMENT = """#version 300 es
 precision highp float;
+precision highp int;
 in vec3 dir;
 in float ahead;
 uniform vec4 rect;

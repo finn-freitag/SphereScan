@@ -11,6 +11,8 @@
 
 namespace spherescan {
 
+static std::string count(int n) { return n == 1 ? "1 photo" : std::to_string(n) + " photos"; }
+
 AnalyzeResult analyze(const std::vector<InputImage>& input, const AnalyzeOptions& o, const std::string& alignmentPath,
                       const std::string& previewPath, const ProgressFn& progress) {
     AnalyzeResult res;
@@ -91,7 +93,7 @@ AnalyzeResult analyze(const std::vector<InputImage>& input, const AnalyzeOptions
                 }
             A.images.resize(k);
             w.resize(k);
-            A.warnings.push_back(std::to_string(broken) + " photos could not be read.");
+            A.warnings.push_back(count(broken) + " could not be read.");
         }
         const int n = (int)A.images.size();
 
@@ -147,9 +149,9 @@ AnalyzeResult analyze(const std::vector<InputImage>& input, const AnalyzeOptions
         begin("Finding seams", 0.84, 1.0);
         findSeams(A, w, o, tick);
 
-        if (res.imagesUsed < n) A.warnings.push_back(std::to_string(n - res.imagesUsed) + " photos could not be placed and are not used.");
+        if (res.imagesUsed < n) A.warnings.push_back(count(n - res.imagesUsed) + " could not be placed and left out.");
         if (res.imagesBySensor > 0 && n > 1)
-            A.warnings.push_back(std::to_string(res.imagesBySensor) + " photos show too little detail and were placed by the motion sensors.");
+            A.warnings.push_back(count(res.imagesBySensor) + " placed by the motion sensors only, because of too little detail.");
         const Lens& L = A.groups[0].lens;
         res.focalPx = L.f;
         res.k1 = L.k1;
@@ -172,7 +174,7 @@ AnalyzeResult analyze(const std::vector<InputImage>& input, const AnalyzeOptions
         begin("Done", 1, 1);
         res.ok = true;
     } catch (const std::exception& e) {
-        res.error = e.what();
+        res.error = errorText(e);
     }
     return res;
 }

@@ -728,7 +728,7 @@ RenderResult render(const std::string& alignmentPath, const RenderOptions& o, co
         if (!o.tilesPath.empty() && !writeTiles(bgr, W, H, area.x, area.y, o.tilesPath, threads, res.error)) return res;
         res.ok = true;
     } catch (const std::exception& e) {
-        res.error = e.what();
+        res.error = errorText(e);
     }
     return res;
 }

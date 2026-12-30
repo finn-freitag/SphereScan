@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 
 #include "image.hpp"
 
@@ -11,8 +12,44 @@ namespace spherescan {
 
 namespace {
 
+// OpenCV's parser knows neither "\/" nor "\u0041" nor "1E-5", all common in JSON written by other libraries.
+std::string plainJson(const std::string& s) {
+    std::string o;
+    o.reserve(s.size());
+    bool quoted = false;
+    for (size_t i = 0; i < s.size(); ++i) {
+        char c = s[i];
+        if (!quoted) {
+            quoted = c == '"';
+            o += c == 'E' ? 'e' : c;     // outside of strings E only occurs in numbers
+        } else if (c == '\\' && i + 1 < s.size()) {
+            char n = s[++i];
+            if (n == '/') o += n;
+            else if (n == 'u' && i + 4 < s.size()) {
+                auto hex = [&](size_t at) { return (unsigned)std::strtoul(s.substr(at, 4).c_str(), nullptr, 16); };
+                unsigned u = hex(i + 1);
+                i += 4;
+                if (u >= 0xD800 && u < 0xDC00 && i + 6 < s.size() && s[i + 1] == '\\' && s[i + 2] == 'u') {
+                    u = 0x10000 + ((u - 0xD800) << 10) + (hex(i + 3) & 0x3FF);
+                    i += 6;
+                }
+                if (u < 0x20) o += ' ';
+                else if (u == '"' || u == '\\') o += '\\', o += char(u);
+                else if (u < 0x80) o += char(u);
+                else if (u < 0x800) o += char(0xC0 | u >> 6), o += char(0x80 | (u & 63));
+                else if (u < 0x10000) o += char(0xE0 | u >> 12), o += char(0x80 | (u >> 6 & 63)), o += char(0x80 | (u & 63));
+                else o += char(0xF0 | u >> 18), o += char(0x80 | (u >> 12 & 63)), o += char(0x80 | (u >> 6 & 63)), o += char(0x80 | (u & 63));
+            } else o += c, o += n;
+        } else {
+            quoted = c != '"';
+            o += c;
+        }
+    }
+    return o;
+}
+
 cv::FileStorage parse(const std::string& s) {
-    return cv::FileStorage(s, cv::FileStorage::READ | cv::FileStorage::MEMORY | cv::FileStorage::FORMAT_JSON);
+    return cv::FileStorage(plainJson(s), cv::FileStorage::READ | cv::FileStorage::MEMORY | cv::FileStorage::FORMAT_JSON);
 }
 template <typename T>
 void rd(const cv::FileNode& n, const char* k, T& v) {
@@ -81,7 +118,7 @@ std::string guarded(F f) {
     try {
         return f();
     } catch (const std::exception& e) {
-        return failure(e.what());
+        return failure(errorText(e));
     }
 }
 

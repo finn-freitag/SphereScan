@@ -6,6 +6,7 @@
 #include <sys/mman.h>
 #include <unistd.h>
 
+#include <climits>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -14,6 +15,13 @@
 #include "model.hpp"
 
 namespace spherescan {
+
+std::string errorText(const std::exception& e) {
+    if (auto* c = dynamic_cast<const cv::Exception*>(&e))
+        return c->code == cv::Error::StsNoMem ? "Not enough memory." : "Internal error: " + c->err.substr(0, 160) + " (" + c->func + ")";
+    if (dynamic_cast<const std::bad_alloc*>(&e)) return "Not enough memory.";
+    return e.what();
+}
 
 std::string dirOf(const std::string& path) {
     size_t p = path.find_last_of('/');
@@ -57,8 +65,13 @@ static bool readFile(const std::string& path, std::vector<uchar>& b, size_t limi
     FILE* f = std::fopen(path.c_str(), "rb");
     if (!f) return false;
     std::fseek(f, 0, SEEK_END);
-    size_t n = (size_t)std::ftell(f);
+    const long len = std::ftell(f);
     std::fseek(f, 0, SEEK_SET);
+    if (len <= 0 || len == LONG_MAX) {   // empty, or not a regular file
+        std::fclose(f);
+        return false;
+    }
+    size_t n = (size_t)len;
     if (limit) n = std::min(n, limit);
     b.resize(n);
     bool ok = n > 0 && std::fread(b.data(), 1, n, f) == n;

@@ -1,6 +1,8 @@
 package com.finnfreitag.spherescan.ui
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -55,6 +57,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.exifinterface.media.ExifInterface
 import com.finnfreitag.spherescan.SphereApp
 import com.finnfreitag.spherescan.data.Sphere
 import com.finnfreitag.spherescan.data.SphereState
@@ -105,7 +108,7 @@ fun HomeScreen(onNew: () -> Unit, onOpen: (String) -> Unit, onSettings: () -> Un
             })
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = onNew, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("New sphere") })
+            ExtendedFloatingActionButton(onClick = onNew, icon = { Icon(Icons.Filled.Add, "New sphere") }, text = { Text("New sphere") })
         }
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad)) {
@@ -167,5 +170,7 @@ fun loadPreview(app: SphereApp, s: Sphere, maxWidth: Int): ImageBitmap? {
     BitmapFactory.decodeFile(f.path, o)
     var sample = 1
     while (o.outWidth / (sample * 2) >= maxWidth) sample *= 2
-    return BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+    val b = BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+    val deg = runCatching { ExifInterface(f).rotationDegrees }.getOrDefault(0)
+    return (if (deg == 0) b else Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply { postRotate(deg.toFloat()) }, true)).asImageBitmap()
 }

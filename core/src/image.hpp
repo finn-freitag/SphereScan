@@ -39,6 +39,9 @@ bool imageSize(const std::string& path, int& w, int& h);
 
 std::string dirOf(const std::string& path);
 
+// Message for the user; library errors are shortened to what they are about.
+std::string errorText(const std::exception& e);
+
 bool writeTiles(const cv::Mat& img, int fullWidth, int fullHeight, int left, int top, const std::string& path,
                 int threads, std::string& err);
 

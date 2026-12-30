@@ -71,6 +71,7 @@ fun ViewerScreen(sphereId: String, onBack: () -> Unit) {
     var askFront by remember { mutableStateOf<Double?>(null) }
     var pitch by remember { mutableFloatStateOf(sphere.pitch.toFloat()) }
     var roll by remember { mutableFloatStateOf(sphere.roll.toFloat()) }
+    DarkBars()
     DisposableEffect(Unit) {
         val w = (context as? MainActivity)?.window
         w?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

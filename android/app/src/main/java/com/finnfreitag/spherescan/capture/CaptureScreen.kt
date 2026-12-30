@@ -64,6 +64,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
@@ -84,6 +85,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.finnfreitag.spherescan.MainActivity
 import com.finnfreitag.spherescan.SphereApp
 import com.finnfreitag.spherescan.data.CaptureMode
+import com.finnfreitag.spherescan.ui.DarkBars
 import kotlin.math.PI
 import kotlin.math.hypot
 import kotlin.math.min
@@ -132,6 +134,7 @@ private fun Capture(sphereId: String, onFinish: () -> Unit, onLater: () -> Unit,
         }
     }
 
+    DarkBars()
     DisposableEffect(Unit) {
         ctl.bind(owner, preview) { cameraError = it }
         val window = (context as? MainActivity)?.window
@@ -196,11 +199,11 @@ private fun Capture(sphereId: String, onFinish: () -> Unit, onLater: () -> Unit,
 
         val covered = remember(st.coverage, st.photos) { ctl.coverage.points.indices.filter { ctl.coverage.isCovered(it) }.map { ctl.coverage.points[it] } }
         // top: map of the sphere, numbers, close
-        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.75f), Color.Transparent))).statusBarsPadding().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { back() }) { Icon(Icons.Filled.Close, "Stop taking photos", tint = Color.White) }
             Column(Modifier.weight(1f)) {
                 Text(if (st.photos == 1) "1 photo" else "${st.photos} photos", color = Color.White, fontWeight = FontWeight.SemiBold)
-                val points = if (ctl.targets.isNotEmpty() && st.photos > 0) " · ${st.remaining} points left" else ""
+                val points = if (ctl.targets.isNotEmpty() && st.photos > 0) " · ${st.remaining} ${if (st.remaining == 1) "point" else "points"} left" else ""
                 Text("${(st.coverage * 100).toInt()} % of the sphere$points", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
             }
             Canvas(Modifier.size(112.dp, 56.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.6f))) {
@@ -210,7 +213,7 @@ private fun Capture(sphereId: String, onFinish: () -> Unit, onLater: () -> Unit,
         }
 
         // bottom: message and buttons
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 18.dp),
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f)))).navigationBarsPadding().padding(bottom = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Text(cameraError ?: st.warning ?: st.message, Modifier.padding(horizontal = 24.dp).clip(RoundedCornerShape(16.dp))
                 .background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 14.dp, vertical = 7.dp),

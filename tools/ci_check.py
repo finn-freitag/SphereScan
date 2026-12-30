@@ -86,7 +86,21 @@ def cube_error(d, r):
     return float(np.abs(col - ref).mean())
 
 
-failed = False
+def json_check(work):
+    """JSON as other libraries write it: escaped slashes, unicode escapes, capital exponents."""
+    d = os.path.join(work, "json \u00e4\u20ac")
+    os.makedirs(d, exist_ok=True)
+    img = np.zeros((64, 128, 3), np.uint8)
+    img[:] = (10, 200, 30)
+    cv2.imencode(".png", img)[1].tofile(d + "/p.png")
+    o = json.dumps({"in": d + "/p.png", "out": d + "/v.png", "width": 64, "height": 64, "yaw": 0.0}).replace("/", "\\/").replace("0.0", "-1E-5")
+    ok = "\\u00e4" in o and cli("view", o)["ok"] and abs(int(cv2.imdecode(np.fromfile(d + "/v.png", np.uint8), 1)[30, 30, 1]) - 200) < 2
+    bad = cli("view", json.dumps({"in": d, "out": d + "/v.png"}))
+    return ok and not bad["ok"] and "read" in bad["error"]
+
+
+failed = not json_check(work)
+print("FAIL json" if failed else "PASS json", flush=True)
 for name in args or CASES:
     opts, cond, lim = CASES[name]
     d = os.path.join(work, name)

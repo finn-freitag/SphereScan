@@ -67,12 +67,13 @@ data class CameraSpecs(
                         c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)?.isOutputSupportedFor(ImageFormat.JPEG) == true
                 } ?: return fallback
                 val ch = cm.getCameraCharacteristics(id)
-                val f = focal35(ch).takeIf { it > 0 } ?: 26.0
+                // main cameras have 22 to 32 mm; anything far off is wrong data and would leave gaps between the photos
+                val f = focal35(ch).takeIf { it in 18.0..45.0 } ?: 26.0
                 val range = if (Build.VERSION.SDK_INT >= 30) ch.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE) else null
                 val wide = ch.physicalCameraIds.mapNotNull { p -> runCatching { focal35(cm.getCameraCharacteristics(p)) }.getOrNull() }
                     .filter { it > 0 }.minOrNull() ?: 0.0
                 CameraSpecs(
-                    focal35 = f.coerceIn(10.0, 80.0),
+                    focal35 = f,
                     minZoom = range?.lower?.toDouble() ?: 1.0,
                     maxZoom = range?.upper?.toDouble() ?: ch.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM)?.toDouble() ?: 1.0,
                     wideFocal35 = wide.takeIf { it < f * 0.9 } ?: 0.0,

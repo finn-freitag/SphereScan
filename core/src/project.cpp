@@ -222,7 +222,7 @@ CubeResult makeCube(const std::string& panoPath, const PanoGeometry& geo, const 
         }
         res.ok = true;
     } catch (const std::exception& e) {
-        res.error = e.what();
+        res.error = errorText(e);
     }
     return res;
 }
@@ -254,7 +254,7 @@ bool makeView(const std::string& panoPath, const PanoGeometry& geo, const std::s
         });
         return saveView(outPath, out, o.quality, err);
     } catch (const std::exception& e) {
-        err = e.what();
+        err = errorText(e);
         return false;
     }
 }
@@ -276,7 +276,7 @@ bool makeTiles(const std::string& panoPath, const PanoGeometry& geo, const std::
         if (!previewPath.empty()) cv::imwrite(previewPath, shrinkTo(m, 2048), {cv::IMWRITE_JPEG_QUALITY, 88});
         return writeTiles(m, p.g.fullWidth, p.g.fullHeight, p.g.left, p.g.top, tilesPath, 0, err);
     } catch (const std::exception& e) {
-        err = e.what();
+        err = errorText(e);
         return false;
     }
 }
