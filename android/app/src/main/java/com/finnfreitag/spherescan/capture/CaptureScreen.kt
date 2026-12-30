@@ -215,7 +215,7 @@ private fun Capture(sphereId: String, onFinish: () -> Unit, onLater: () -> Unit,
         // bottom: message and buttons
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f)))).navigationBarsPadding().padding(bottom = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(cameraError ?: st.warning ?: st.message, Modifier.padding(horizontal = 24.dp).clip(RoundedCornerShape(16.dp))
+            Text(cameraError ?: st.warning ?: if (st.ready) st.message else "Starting the camera…", Modifier.padding(horizontal = 24.dp).clip(RoundedCornerShape(16.dp))
                 .background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 14.dp, vertical = 7.dp),
                 color = if (st.warning != null || cameraError != null) Accent else Color.White, textAlign = TextAlign.Center)
             Spacer(Modifier.height(12.dp))
@@ -230,7 +230,7 @@ private fun Capture(sphereId: String, onFinish: () -> Unit, onLater: () -> Unit,
                         Icon(if (torch) Icons.Filled.FlashlightOn else Icons.Filled.FlashlightOff, "Light", tint = if (torch) Accent else Color.White)
                     }
                     Box(Modifier.size(74.dp).border(4.dp, Color.White, CircleShape).padding(8.dp).clip(CircleShape)
-                        .background(if (st.capturing) Color.Gray else Color.White).clickable(enabled = !st.capturing, onClickLabel = "Take photo") { ctl.capture() })
+                        .background(if (st.capturing || !st.ready) Color.Gray else Color.White).clickable(enabled = !st.capturing && st.ready, onClickLabel = "Take photo") { ctl.capture() })
                     TextButton(onClick = { auto = !auto; ctl.auto = auto }) {
                         Text(if (auto) "Auto" else "Manual", color = if (auto) Good else Color.White)
                     }

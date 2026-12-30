@@ -50,6 +50,7 @@ data class GuideState(
     val nearest: Int = -1,           // guided point to go to next
     val onTarget: Boolean = false,
     val steady: Boolean = false,
+    val ready: Boolean = false,      // the camera delivers images
     val hold: Float = 0f,            // 0..1 until the photo is taken automatically
     val capturing: Boolean = false,
     val coverage: Double = 0.0,
@@ -95,6 +96,8 @@ class CaptureController(
     private val sound = MediaActionSound().apply { load(MediaActionSound.SHUTTER_CLICK) }
     private var camera: Camera? = null
     private var imageCapture: ImageCapture? = null
+    @Volatile private var frames = false
+    private var boundAt = 0L
     private var provider: ProcessCameraProvider? = null
     private class Exposure(val time: Long, val skew: Long)
     private val exposures = LinkedHashMap<Long, Exposure>()    // by sensor timestamp
@@ -135,6 +138,7 @@ class CaptureController(
                 val callback = object : CameraCaptureSession.CaptureCallback() {
                     override fun onCaptureCompleted(session: CameraCaptureSession, request: CaptureRequest, result: TotalCaptureResult) {
                         val t = result.get(CaptureResult.SENSOR_TIMESTAMP) ?: return
+                        frames = true
                         synchronized(exposures) {
                             exposures[t] = Exposure(result.get(CaptureResult.SENSOR_EXPOSURE_TIME) ?: 0, result.get(CaptureResult.SENSOR_ROLLING_SHUTTER_SKEW) ?: 0)
                             while (exposures.size > 300) exposures.remove(exposures.keys.first())
@@ -155,6 +159,7 @@ class CaptureController(
                 p.unbindAll()
                 camera = p.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture)
                 imageCapture = capture
+                boundAt = SystemClock.elapsedRealtime()
                 camera?.cameraControl?.setZoomRatio(sphere.zoom.toFloat())
                 if (sphere.photos.isNotEmpty()) lockCamera()
             } catch (e: Exception) {
@@ -209,12 +214,12 @@ class CaptureController(
         val cam = tracker.latest()
         val s = _state.value.copy(photos = sphere.photos.size, warning = warning, coverage = coverage.covered, capturing = busy)
         if (cam == null) {
-            _state.value = s.copy(message = if (tracker.available) "Starting the motion sensors…"
+            _state.value = s.copy(ready = ready(), message = if (tracker.available) "Starting the motion sensors…"
                 else "No motion sensors: take overlapping photos in all directions")
             return
         }
         if (needAlign) {
-            _state.value = s.copy(align = true, message = "Point the camera so that the view matches the last photo, then tap “Matches”",
+            _state.value = s.copy(ready = ready(), align = true, message = "Point the camera so that the view matches the last photo, then tap “Matches”",
                 remaining = targets.indices.count { !isDone(it) })
             return
         }
@@ -274,7 +279,7 @@ class CaptureController(
         val automatic = auto && anchor != null && onTarget && !busy && placed.isNotEmpty()
         val hold = if (automatic) (steadyFor / HOLD_MS.toFloat()).coerceIn(0f, 1f) else 0f
         if (busy) message = "Hold still…"
-        _state.value = s.copy(nearest = nearest, onTarget = onTarget, steady = still, remaining = remaining, hold = hold,
+        _state.value = s.copy(ready = ready(), nearest = nearest, onTarget = onTarget, steady = still, remaining = remaining, hold = hold,
             message = message, align = false)
         if (automatic && steadyFor >= HOLD_MS && now - lastShot > 500) capture()
     }
@@ -308,9 +313,11 @@ class CaptureController(
 
     // ------------------------------------------------------------------ taking photos
 
+    private fun ready() = imageCapture != null && (frames || SystemClock.elapsedRealtime() - boundAt > 5000)
+
     fun capture() {
         val ic = imageCapture ?: return
-        if (busy || needAlign || released) return
+        if (busy || needAlign || released || !ready()) return
         busy = true
         lastShot = SystemClock.elapsedRealtime()
         val automatic = auto && placed.isNotEmpty()
